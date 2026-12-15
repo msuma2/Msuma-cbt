@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MSUMA CBT &amp; INTERVIEW PREP (Ajira Portal Style)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <header>
+    <div class="nav-wrap">
+      <div class="brand" onclick="goPage('home')">
+        <div class="brand-title">MSUMA CBT &amp; INTERVIEW PREP</div>
+        <div class="brand-sub">Maandalizi ya Usaili wa Ajira Portal (PSRS) &amp; Bodi za Afya</div>
+      </div>
+      <div class="nav-links">
+        <button class="nav-btn active" id="nav-home" onclick="goPage('home')">🖥️ Mitihani</button>
+        <button class="nav-btn" id="nav-board" onclick="goPage('board')">🏆 Matokeo</button>
+        <button class="nav-btn" id="nav-admin" onclick="goPage('admin')">🔐 Admin</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- HOME / EXAM LIST -->
+    <section id="page-home">
+      <div class="card">
+        <h2 style="margin:0 0 6px;">Karibu Kwenye Ukumbi wa Usaili wa Majaribio (Mock CBT)</h2>
+        <p class="muted" style="margin:0 0 12px;font-size:13.5px;">Ingiza jina lako, chagua kada, kisha fanya mtihani wa kompyuta wenye muda (kama wa Ajira Portal) au jifunze kwa Practice Mode.</p>
+        <div class="grid-2">
+          <div>
+            <label style="margin-top:0;">Jina Kamili la Mtahiniwa</label>
+            <input id="candName" placeholder="Mfano: BARAKA JOHN MKAMI" />
+          </div>
+          <div>
+            <label style="margin-top:0;">Chuja kwa Kada (Category)</label>
+            <select id="catFilter" onchange="renderExamsList()">
+              <option value="">Kada Zote</option>
+              <option>Healthcare &amp; Pharmaceutical</option>
+              <option>Clinical Medicine &amp; Nursing</option>
+              <option>Medical Laboratory</option>
+              <option>ICT &amp; Computer Science</option>
+              <option>Accounting, Finance &amp; Procurement</option>
+              <option>HR, Administration &amp; Ethics</option>
+              <option>Education &amp; General Aptitude</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="examsGrid" class="grid-3"></div>
+    </section>
+
+    <!-- CBT EXAM HALL -->
+    <section id="page-exam" class="hidden">
+      <div class="exam-topbar">
+        <div>
+          <div id="exHeaderTitle" class="bold" style="font-size:16px;color:#FBBF24;">--</div>
+          <div id="exHeaderCand" style="font-size:12.5px;color:#CBD5E1;">Mtahiniwa: --</div>
+        </div>
+        <div class="row">
+          <div id="exTimer" class="timer-pill">00:00</div>
+          <button class="btn btn-danger" onclick="confirmSubmitExam()">Maliza &amp; Tuma (Submit)</button>
+        </div>
+      </div>
+
+      <div class="cbt-layout">
+        <div class="card">
+          <div class="row between mb10">
+            <span id="exQCounter" class="badge b-blue">Swali 1 / 10</span>
+            <button id="btnFlagQ" class="btn btn-warning btn-sm" onclick="toggleFlagCurrent()">🚩 Weka Alama (Flag)</button>
+          </div>
+          <div id="exQuestionText" class="q-box"></div>
+          <div id="exOptionsBox"></div>
+          <div id="exPracticeFeedback" class="hidden" style="margin-top:12px;padding:12px;border-radius:10px;background:#EFF6FF;border:1px solid #BFDBFE;font-size:13.5px;"></div>
+          <div class="row between mt12">
+            <button class="btn btn-secondary" onclick="stepQuestion(-1)">⬅️ Nyuma (Prev)</button>
+            <button class="btn btn-primary" onclick="stepQuestion(1)">Mbele (Next) ➡️</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 6px;">Namba za Maswali (Navigator)</h3>
+          <div style="font-size:12px;" class="muted">
+            <span class="badge b-green">Limejibiwa</span>
+            <span class="badge b-amber">Limealamishwa</span>
+            <span class="badge" style="background:#E2E8F0;color:#334155;">Bado</span>
+          </div>
+          <div id="exPalette" class="palette-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULT SLIP & REVIEW -->
+    <section id="page-result" class="hidden">
+      <div id="resultSummaryCard" class="result-banner"></div>
+      <div class="row mb10">
+        <button class="btn btn-info" onclick="window.print()">🖨️ Print / Hifadhi Result Slip (PDF)</button>
+        <button class="btn btn-primary" onclick="goPage('home')">🏠 Rudi Kwenye Mitihani</button>
+        <button class="btn btn-success" onclick="goPage('board')">🏆 Tazama Matokeo Yote</button>
+      </div>
+      <div class="card">
+        <h3>Maelezo ya Maswali na Majibu Sahihi (Review)</h3>
+        <div id="resultReviewList"></div>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD / RESULTS BOARD -->
+    <section id="page-board" class="hidden">
+      <div class="card">
+        <div class="row between mb10">
+          <h2 style="margin:0;">Orodha ya Matokeo ya Watahiniwa (PSRS Style)</h2>
+          <button class="btn btn-primary btn-sm" onclick="loadBoard()">↻ Refresh</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Interview No</th><th>Jina la Mtahiniwa</th><th>Mtihani</th><th>Alama</th><th>Remarks</th><th>Tarehe</th></tr>
+            </thead>
+            <tbody id="boardTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL -->
+    <section id="page-admin" class="hidden">
+      <div id="adminLoginCard" class="card" style="max-width:440px;margin:20px auto;">
+        <h2>🔐 Admin Login (MSUMA CBT)</h2>
+        <p class="muted" style="font-size:13px;">Ingia na akaunti yako ya Admin ya Supabase kuongeza mitihani na maswali.</p>
+        <label>Email ya Admin</label><input id="admEmail" type="email" placeholder="Email yako" />
+        <label>Password</label><input id="admPass" type="password" placeholder="Password" />
+        <button class="btn btn-primary btn-block" onclick="adminLogin()">Ingia</button>
+      </div>
+
+      <div id="adminWorkCard" class="hidden">
+        <div class="row between mb10">
+          <h2 style="margin:0;">Admin Panel — Msuma CBT</h2>
+          <button class="btn btn-danger btn-sm" onclick="adminLogout()">Toka (Logout)</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>1. Unda Mtihani Mpya</h3>
+            <label>Jina la Mtihani</label><input id="newExTitle" placeholder="Mfano: Pharmacist II Mock CBT (STG 2026)" />
+            <label>Kada (Category)</label>
+            <select id="newExCat">
+              <option>Healthcare &amp; Pharmaceutical</option>
+              <option>Clinical Medicine &amp; Nursing</option>
+              <option>Medical Laboratory</option>
+              <option>ICT &amp; Computer Science</option>
+              <option>Accounting, Finance &amp; Procurement</option>
+              <option>HR, Administration &amp; Ethics</option>
+              <option>Education &amp; General Aptitude</option>
+            </select>
+            <div class="grid-2">
+              <div><label>Muda (Dakika)</label><input id="newExDur" type="number" min="1" value="30" /></div>
+              <div><label>Pass Mark (%)</label><input id="newExPass" type="number" min="1" max="100" value="70" /></div>
+            </div>
+            <label>Maelezo</label><input id="newExDesc" placeholder="Maelezo mafupi ya mtihani..." />
+            <button class="btn btn-success btn-block" onclick="createExam()">+ Hifadhi Mtihani</button>
+
+            <h3 class="mt12">Mitihani Iliyopo</h3>
+            <div id="admExamsList"></div>
+          </div>
+
+          <div class="card">
+            <h3>2. Ongeza Maswali (Moja au Mengi kwa Mkupuo)</h3>
+            <label>Chagua Mtihani wa Kuweka Maswali</label>
+            <select id="admQExamSelect" onchange="loadAdminQuestions()"></select>
+
+            <label>Swali Moja</label>
+            <input id="qText" placeholder="Andika swali..." />
+            <div class="grid-2">
+              <input id="qA" placeholder="Chaguo A" />
+              <input id="qB" placeholder="Chaguo B" />
+              <input id="qC" placeholder="Chaguo C" />
+              <input id="qD" placeholder="Chaguo D" />
+            </div>
+            <div class="grid-2 mt8">
+              <select id="qCorrect"><option value="A">Jibu Sahihi: A</option><option value="B">Jibu Sahihi: B</option><option value="C">Jibu Sahihi: C</option><option value="D">Jibu Sahihi: D</option></select>
+              <input id="qExp" placeholder="Maelezo mafupi (Hiari)" />
+            </div>
+            <button class="btn btn-primary btn-block" onclick="addSingleQuestion()">+ Ongeza Swali Hili</button>
+
+            <hr style="margin:16px 0;border:none;border-top:1px solid #E2E8F0;" />
+            <h3>Pakia Maswali Mengi kwa Mkupuo (Bulk Import)</h3>
+            <p class="muted" style="font-size:12px;margin:0 0 6px;">Kila mstari swali moja kwa muundo huu:<br/><b>Swali | A | B | C | D | Jibu(A/B/C/D) | Maelezo</b></p>
+            <textarea id="qBulkText" placeholder="Mfano:&#10;First line drug for malaria in TZ? | Chloroquine | ALu | Quinine | SP | B | STG 2026 recommends ALu"></textarea>
+            <button class="btn btn-info btn-block" onclick="importBulkQuestions()">⬆️ Pakia Maswali Yote</button>
+
+            <h3 class="mt12">Maswali Yaliyopo Kwenye Mtihani Huu</h3>
+            <div id="admQuestionsList" style="max-height:260px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
