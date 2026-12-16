@@ -14,16 +14,19 @@ let currentIdx = 0;
 let userAnswers = {};
 let flaggedSet = new Set();
 let timerInterval = null;
+let instInterval = null;
+let instSecLeft = 90;
 let secondsLeft = 0;
 let totalDurationSec = 0;
 let candidateInfo = { name: '', interviewNo: '' };
 let lastResultObj = null;
 let boardRowsCache = [];
+let totalSiteVisits = 0;
 
 function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-
+function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.remove('hidden');
@@ -43,16 +46,17 @@ window.addEventListener('DOMContentLoaded', async () => {
   setInterval(updateLiveClock, 1000);
 
   const savedStu = localStorage.getItem('msuma_cbt_student');
-  if (savedStu) {
-    try { currentStudent = JSON.parse(savedStu); } catch (_) {}
-  }
+  if (savedStu) { try { currentStudent = JSON.parse(savedStu); } catch (_) {} }
   renderStudentAuthState();
 
   const { data } = await sb.auth.getSession();
   isAdminLoggedIn = !!data.session;
   updateAdminActionVisibility();
 
-  await Promise.all([loadTicker(), loadExams(), loadPortalData()]);
+  await Promise.all([trackAndLoadVisits(), loadTicker(), loadExams(), loadPortalData()]);
+
+  sendHeartbeat('Nyumbani');
+  setInterval(() => sendHeartbeat(document.body.dataset.curPage || 'Online'), 25000);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -63,18 +67,36 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+async function trackAndLoadVisits() {
+  try {
+    if (!sessionStorage.getItem('msuma_cbt_visited')) {
+      const { data } = await sb.rpc('increment_cbt_visit');
+      if (data) totalSiteVisits = data;
+      sessionStorage.setItem('msuma_cbt_visited', '1');
+    } else {
+      const { data } = await sb.from('cbt_site_stats').select('total_visits').eq('id', 1).maybeSingle();
+      if (data) totalSiteVisits = data.total_visits;
+    }
+    const el = document.getElementById('visitCounterPill');
+    if (el) el.textContent = `👁️ Waliotembelea: ${fmtNum(totalSiteVisits)}`;
+  } catch (_) {}
+}
+
+async function sendHeartbeat(pageLabel) {
+  if (!currentStudent || !currentStudent.id) return;
+  try { await sb.rpc('heartbeat_cbt_student', { p_id: currentStudent.id, p_page: pageLabel }); } catch (_) {}
+}
+
 async function loadTicker() {
   const { data } = await sb.from('cbt_settings').select('ticker_notice').eq('id', 1).maybeSingle();
-  if (data && data.ticker_notice) {
-    document.getElementById('tickerText').textContent = data.ticker_notice;
-  }
+  if (data && data.ticker_notice) document.getElementById('tickerText').textContent = data.ticker_notice;
 }
 
 function updateAdminActionVisibility() {
   const resAct = document.getElementById('resultAdminActions');
-  const brdAct = document.getElementById('boardAdminActions');
+  const brdSec = document.getElementById('boardAdminSection');
   if (resAct) resAct.classList.toggle('hidden', !isAdminLoggedIn);
-  if (brdAct) brdAct.classList.toggle('hidden', !isAdminLoggedIn);
+  if (brdSec) brdSec.classList.toggle('hidden', !isAdminLoggedIn);
 }
 
 function renderStudentAuthState() {
@@ -85,6 +107,8 @@ function renderStudentAuthState() {
     examsBox.classList.remove('hidden');
     document.getElementById('stuNameBadge').textContent = currentStudent.full_name;
     document.getElementById('stuCatBadge').textContent = `Kada: ${currentStudent.category} (@${currentStudent.username})`;
+    document.getElementById('stuLockedCategory').value = currentStudent.category;
+    renderExamsList();
   } else {
     loginCard.classList.remove('hidden');
     examsBox.classList.add('hidden');
@@ -92,8 +116,7 @@ function renderStudentAuthState() {
 }
 
 async function studentLogin() {
-  const username = document.getElementById('stuUser').value.trim();
-  const password = document.getElementById('stuPass').value;
+  const username = document.getElementById('stuUser').value.trim(), password = document.getElementById('stuPass').value;
   if (!username || !password) return showToast('Jaza Username na Password');
 
   const { data, error } = await sb.rpc('verify_cbt_student', { p_username: username, p_password: password });
@@ -107,8 +130,12 @@ async function studentLogin() {
   showToast(`Karibu, ${currentStudent.full_name}!`);
 }
 
-function studentLogout() {
+async function studentLogout() {
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (instInterval) { clearInterval(instInterval); instInterval = null; }
+  if (currentStudent && currentStudent.id) {
+    try { await sb.rpc('logout_cbt_student', { p_id: currentStudent.id }); } catch (_) {}
+  }
   currentStudent = null;
   localStorage.removeItem('msuma_cbt_student');
   renderStudentAuthState();
@@ -117,10 +144,11 @@ function studentLogout() {
 }
 
 async function goPage(page) {
-  if (page !== 'exam' && timerInterval) {
-    clearInterval(timerInterval); timerInterval = null;
-  }
-  ['home', 'exam', 'result', 'notes', 'articles', 'drugs', 'request', 'board', 'admin'].forEach(p => {
+  if (page !== 'exam' && timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (page !== 'instructions' && instInterval) { clearInterval(instInterval); instInterval = null; }
+
+  document.body.dataset.curPage = page;
+  ['home', 'instructions', 'exam', 'result', 'notes', 'articles', 'drugs', 'request', 'board', 'admin'].forEach(p => {
     document.getElementById('page-' + p).classList.add('hidden');
     const nb = document.getElementById('nav-' + p);
     if (nb) nb.classList.remove('active');
@@ -129,12 +157,18 @@ async function goPage(page) {
   const activeNav = document.getElementById('nav-' + page);
   if (activeNav) activeNav.classList.add('active');
 
+  const ad = document.getElementById('misAdBanner');
+  if (ad) ad.classList.toggle('hidden', page === 'exam' || page === 'instructions');
+
   const { data } = await sb.auth.getSession();
   isAdminLoggedIn = !!data.session;
   updateAdminActionVisibility();
 
+  const pageNames = { home: 'Mitihani', instructions: 'Maelekezo ya Mtihani', exam: 'Ndani ya Mtihani', result: 'Matokeo', notes: 'Notes za Afya', articles: 'Majarida', drugs: 'Dawa', board: 'Matokeo', admin: 'Admin' };
+  sendHeartbeat(pageNames[page] || page);
+
   if (page === 'home') renderStudentAuthState();
-  if (page === 'board') loadBoard();
+  if (page === 'board' && isAdminLoggedIn) loadBoard();
   if (page === 'admin') checkAdminSession();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -150,12 +184,20 @@ async function loadExams() {
   renderExamsList();
 }
 
+function matchesStudentCategory(examCat, studentCat) {
+  if (!studentCat) return true;
+  if (examCat === studentCat) return true;
+  const pharmaGroup = ['Pharmaceutical Technician', 'Healthcare & Pharmaceutical'];
+  if (pharmaGroup.includes(examCat) && pharmaGroup.includes(studentCat)) return true;
+  return false;
+}
+
 function renderExamsList() {
-  const cat = document.getElementById('catFilter').value;
-  const list = examsList.filter(e => !cat || e.category === cat);
+  const stuCat = currentStudent ? currentStudent.category : '';
+  const list = examsList.filter(e => matchesStudentCategory(e.category, stuCat));
   const grid = document.getElementById('examsGrid');
   if (!list.length) {
-    grid.innerHTML = '<div class="card">Hakuna mtihani kwenye kada hii bado.</div>';
+    grid.innerHTML = `<div class="card">Bado hakuna mtihani uliopakiwa kwa kada ya <b>${esc(stuCat)}</b>.</div>`;
     return;
   }
   grid.innerHTML = list.map(e => {
@@ -169,8 +211,8 @@ function renderExamsList() {
           <b>Benki ya Maswali:</b> ${qCount} | <b>Muda:</b> ${e.duration_minutes} Dakika | <b>Pass Mark:</b> ${e.pass_mark}%
         </div>
         <div class="row">
-          <button class="btn btn-primary" style="flex:1;" onclick="startExam(${e.id}, 'EXAM')">🖥️ Exam Mode</button>
-          <button class="btn btn-info" style="flex:1;" onclick="startExam(${e.id}, 'PRACTICE')">📖 Practice</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="openInstructions(${e.id}, 'EXAM')">🖥️ Exam Mode</button>
+          <button class="btn btn-info" style="flex:1;" onclick="openInstructions(${e.id}, 'PRACTICE')">📖 Practice</button>
         </div>
       </div>`;
   }).join('');
@@ -185,7 +227,8 @@ function shuffleArray(arr) {
   return a;
 }
 
-async function startExam(examId, mode) {
+// UKURASA WA MAELEKEZO (DAKIKA 1:30 AU "NIMEELEWA")
+async function openInstructions(examId, mode) {
   if (!currentStudent) return showToast('Tafadhali ingia (Login) kwanza!');
   const ex = examsList.find(x => x.id === examId);
   if (!ex) return;
@@ -211,17 +254,54 @@ async function startExam(examId, mode) {
     interviewNo: `PSRS/26/MSUMA/${randNo}`
   };
 
-  document.getElementById('exHeaderTitle').textContent = `${ex.title} (${mode === 'EXAM' ? 'EXAM MODE' : 'PRACTICE'})`;
+  document.getElementById('instMetaBox').innerHTML = `
+    <div><b>Mtahiniwa:</b> ${esc(candidateInfo.name)} | <b>Kada:</b> ${esc(currentStudent.category)}</div>
+    <div><b>Namba ya Mtihani (Interview No):</b> <span style="color:#1D4ED8;font-weight:800;">${esc(candidateInfo.interviewNo)}</span></div>
+    <div><b>Mtihani:</b> ${esc(ex.title)} (${mode === 'EXAM' ? 'EXAM MODE' : 'PRACTICE'})</div>
+    <div><b>Idadi ya Maswali Uliyochagua:</b> ${activeQuestions.length} | <b>Muda:</b> ${ex.duration_minutes} Dakika | <b>Pass Mark:</b> ${ex.pass_mark}%</div>
+  `;
+
+  await goPage('instructions');
+  instSecLeft = 90;
+  updateInstTimer();
+  instInterval = setInterval(() => {
+    instSecLeft--;
+    updateInstTimer();
+    if (instSecLeft <= 0) {
+      clearInterval(instInterval); instInterval = null;
+      beginExamNow();
+    }
+  }, 1000);
+}
+
+function updateInstTimer() {
+  const m = Math.floor(instSecLeft / 60), s = instSecLeft % 60;
+  document.getElementById('instTimer').textContent =
+    `Mtihani utafunguka wenyewe baada ya: ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function cancelInstructions() {
+  if (instInterval) { clearInterval(instInterval); instInterval = null; }
+  goPage('home');
+}
+
+function confirmStartNow() {
+  if (instInterval) { clearInterval(instInterval); instInterval = null; }
+  beginExamNow();
+}
+
+async function beginExamNow() {
+  document.getElementById('exHeaderTitle').textContent = `${activeExam.title} (${examMode === 'EXAM' ? 'EXAM MODE' : 'PRACTICE'})`;
   document.getElementById('exHeaderCand').textContent = `Mtahiniwa: ${candidateInfo.name} | Namba: ${candidateInfo.interviewNo} | Maswali: ${activeQuestions.length}`;
 
-  goPage('exam');
+  await goPage('exam');
   renderQuestion();
   renderPalette();
 
   const timerEl = document.getElementById('exTimer');
   timerEl.classList.remove('danger');
-  if (mode === 'EXAM') {
-    totalDurationSec = (ex.duration_minutes || 30) * 60;
+  if (examMode === 'EXAM') {
+    totalDurationSec = (activeExam.duration_minutes || 30) * 60;
     secondsLeft = totalDurationSec;
     updateTimerDisplay();
     timerInterval = setInterval(() => {
@@ -314,13 +394,9 @@ async function finishAndGrade() {
   const remarks = passed ? 'SELECTED' : 'NOT SELECTED';
 
   lastResultObj = {
-    candidate_name: candidateInfo.name,
-    interview_no: candidateInfo.interviewNo,
-    exam_title: activeExam.title,
-    score_percent: pct,
-    correct_count: correct,
-    total_questions: total,
-    remarks
+    candidate_name: candidateInfo.name, interview_no: candidateInfo.interviewNo,
+    exam_title: activeExam.title, score_percent: pct, correct_count: correct,
+    total_questions: total, remarks
   };
 
   if (examMode === 'EXAM') {
@@ -354,7 +430,7 @@ async function finishAndGrade() {
 function renderResultCardHtml(r, passed) {
   document.getElementById('resultSummaryCard').className = `result-banner ${passed ? 'result-pass' : 'result-fail'}`;
   document.getElementById('resultSummaryCard').innerHTML = `
-    <img src="logo.png" style="max-height:66px;display:block;margin:0 auto 8px;" alt="MSUMA Logo" />
+    <img src="logo.png" style="max-height:68px;display:block;margin:0 auto 8px;" alt="MSUMA Logo" />
     <div style="font-size:13px;font-weight:800;color:#1E3A8A;">MSUMA CBT — TAARIFA YA MATOKEO YA USAILI</div>
     <h2 style="margin:6px 0;">${esc(r.candidate_name)} (${esc(r.interview_no)})</h2>
     <div>${esc(r.exam_title)}</div>
@@ -363,7 +439,32 @@ function renderResultCardHtml(r, passed) {
   `;
 }
 
+// MATOKEO SEARCH BY INTERVIEW NO (MWANAFUNZI HAONI YA WENZAKE)
+async function searchMyResult() {
+  const q = document.getElementById('boardInvSearch').value.trim();
+  const out = document.getElementById('myResultOutput');
+  if (!q) return showToast('Andika Namba Yako ya Mtihani kwanza!');
+  const { data, error } = await sb.rpc('get_result_by_interview_no', { p_no: q });
+  if (error) return showToast('Hitilafu: ' + error.message);
+  if (!data || !data.length) {
+    out.innerHTML = '<div class="card" style="color:#DC2626;">Hakuna matokeo yaliyopatikana kwa Namba hiyo. Hakikisha umeandika kwa usahihi (mf. PSRS/26/MSUMA/4821).</div>';
+    return;
+  }
+  out.innerHTML = data.map(r => {
+    const ok = r.remarks === 'SELECTED';
+    return `
+      <div class="result-banner ${ok ? 'result-pass' : 'result-fail'}" style="margin-top:10px;">
+        <img src="logo.png" style="max-height:58px;display:block;margin:0 auto 6px;" alt="Logo" />
+        <div style="font-weight:800;color:#1E3A8A;">${esc(r.candidate_name)} — ${esc(r.interview_no)}</div>
+        <div>${esc(r.exam_title)}</div>
+        <div style="font-size:28px;font-weight:800;margin:8px 0;color:${ok ? '#16A34A' : '#DC2626'};">${Number(r.score_percent).toFixed(2)}% (${r.correct_count}/${r.total_questions})</div>
+        <span class="badge ${ok ? 'b-green' : 'b-red'}" style="font-size:13px;">${esc(r.remarks)}</span>
+      </div>`;
+  }).join('');
+}
+
 async function loadBoard() {
+  if (!isAdminLoggedIn) return;
   const { data } = await sb.from('cbt_results').select('*').order('created_at', { ascending: false }).limit(100);
   boardRowsCache = data || [];
   document.getElementById('boardTableBody').innerHTML = boardRowsCache.map((r, i) => `
@@ -376,17 +477,14 @@ async function loadBoard() {
       <td><span class="badge ${r.remarks === 'SELECTED' ? 'b-green' : 'b-red'}">${esc(r.remarks)}</span></td>
       <td>${esc(String(r.created_at || '').slice(0, 10))}</td>
       <td class="no-print">
-        ${isAdminLoggedIn
-          ? `<div class="row"><button class="btn btn-info btn-sm" onclick="printCandidateRow(${i})">Print</button><button class="btn btn-success btn-sm" onclick="shareCandidateRow(${i})">Share</button></div>`
-          : '<span class="muted">-</span>'}
+        <div class="row"><button class="btn btn-info btn-sm" onclick="printCandidateRow(${i})">Print</button><button class="btn btn-success btn-sm" onclick="shareCandidateRow(${i})">Share</button></div>
       </td>
     </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;">Hakuna matokeo bado.</td></tr>';
 }
 
 function printCandidateRow(idx) {
   if (!isAdminLoggedIn) return showToast('Admin pekee ndiye anayeweza ku-print matokeo!');
-  const r = boardRowsCache[idx];
-  if (!r) return;
+  const r = boardRowsCache[idx]; if (!r) return;
   lastResultObj = r;
   renderResultCardHtml(r, r.remarks === 'SELECTED');
   document.getElementById('resultReviewList').innerHTML = '<p class="muted">Slip ya Matokeo ya Mtahiniwa.</p>';
@@ -394,34 +492,20 @@ function printCandidateRow(idx) {
 }
 
 function shareText(title, text) {
-  if (navigator.share) {
-    navigator.share({ title, text }).catch(() => {});
-  } else {
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
-  }
+  if (navigator.share) navigator.share({ title, text }).catch(() => {});
+  else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
 }
 
 function shareSingleResult() {
   if (!isAdminLoggedIn || !lastResultObj) return;
   const r = lastResultObj;
-  const msg = `MSUMA CBT MATOKEO\nMtahiniwa: ${r.candidate_name}\nNamba: ${r.interview_no}\nMtihani: ${r.exam_title}\nAlama: ${Number(r.score_percent).toFixed(2)}% (${r.correct_count}/${r.total_questions})\nRemarks: ${r.remarks}`;
-  shareText('Matokeo ya Msuma CBT', msg);
+  shareText('Matokeo ya Msuma CBT', `MSUMA CBT MATOKEO\nMtahiniwa: ${r.candidate_name}\nNamba: ${r.interview_no}\nMtihani: ${r.exam_title}\nAlama: ${Number(r.score_percent).toFixed(2)}% (${r.correct_count}/${r.total_questions})\nRemarks: ${r.remarks}`);
 }
 
-function shareCandidateRow(idx) {
-  if (!isAdminLoggedIn) return;
-  lastResultObj = boardRowsCache[idx];
-  shareSingleResult();
-}
-
-function printAllResultsReport() {
-  if (!isAdminLoggedIn) return showToast('Admin pekee!');
-  window.print();
-}
-
+function shareCandidateRow(idx) { if (!isAdminLoggedIn) return; lastResultObj = boardRowsCache[idx]; shareSingleResult(); }
+function printAllResultsReport() { if (!isAdminLoggedIn) return showToast('Admin pekee!'); window.print(); }
 function shareAllResults() {
-  if (!isAdminLoggedIn) return showToast('Admin pekee!');
-  if (!boardRowsCache.length) return showToast('Hakuna matokeo');
+  if (!isAdminLoggedIn || !boardRowsCache.length) return showToast('Hakuna matokeo');
   const lines = boardRowsCache.slice(0, 30).map((r, i) => `${i + 1}. ${r.candidate_name} (${r.interview_no}) - ${Number(r.score_percent).toFixed(1)}% [${r.remarks}]`).join('\n');
   shareText('Ripoti ya Matokeo - MSUMA CBT', `MSUMA CBT - MATOKEO YA WATAHINIWA:\n\n${lines}`);
 }
