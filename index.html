@@ -19,6 +19,7 @@
         </div>
       </div>
       <div class="nav-right">
+        <div id="visitCounterPill" class="visit-pill">👁️ Waliotembelea: 0</div>
         <div id="liveClock" class="clock-pill">🕒 --</div>
         <div class="nav-links">
           <button class="nav-btn active" id="nav-home" onclick="goPage('home')">🖥️ Mitihani</button>
@@ -33,19 +34,31 @@
     </div>
   </header>
 
-  <!-- MAANDISHI YANAYOTEMBEA CHINI YA TAREHE (ADMIN EDITABLE) -->
+  <!-- MAANDISHI YANAYOTEMBEA CHINI YA TAREHE (ADMIN PEKEE ANAHARIRI) -->
   <div class="ticker-bar">
-    <div id="tickerText" class="ticker-move">📢 Karibu MSUMA CBT! Chagua idadi ya maswali na ujipime kwa viwango vya Ajira Portal.</div>
+    <div id="tickerText" class="ticker-move">📢 Karibu MSUMA CBT! Jaza taarifa kwa umakini na chagua idadi ya maswali kabla ya kuanza mtihani.</div>
   </div>
 
   <main class="container">
 
-    <!-- HOME: LOGIN YA MTAHINIWA + MITIHANI -->
+    <!-- TANGAZO LA KUUZA MIFUMO YA MIS -->
+    <div id="misAdBanner" class="ad-banner no-print">
+      <div>
+        <h3>💼 UNATAKA MFUMO WA KISASA WA DUKA LA DAWA / ZAHANATI (MSUMA MIS)?</h3>
+        <p>Tunauza mfumo bora wa <b>MSUMA MIS</b> (wa <b>Kompyuta .EXE</b> na <b>Simu .APK</b>): Stock ya Box/Packet/Vidonge, POS &amp; Risiti ya A5, Mikopo, Faida &amp; Hasara, Mishahara, Matawi Mengi &amp; Charts!</p>
+      </div>
+      <div class="row">
+        <a class="btn btn-success" href="https://wa.me/255635436679?text=Habari%20Mkabi%2C%20nahitaji%20mfumo%20wa%20Msuma%20MIS" target="_blank">💬 WhatsApp: 0635436679</a>
+        <a class="btn btn-warning" href="tel:+255635436679">📞 Piga: 0635436679</a>
+      </div>
+    </div>
+
+    <!-- HOME: LOGIN YA MTAHINIWA + MITIHANI YA KADA YAKE TU -->
     <section id="page-home">
       <div id="studentLoginCard" class="auth-card">
         <img class="login-logo" src="logo.png" alt="MSUMA Logo" />
         <h2 style="text-align:center;margin-bottom:4px;">Ingia Kwenye Mitihani (CBT)</h2>
-        <p class="small-note" style="text-align:center;margin-top:0;">Tumia Username na Password uliyopewa na Admin</p>
+        <p class="small-note" style="text-align:center;margin-top:0;">Mfumo utakutambua moja kwa moja kulingana na kada aliyokusajilia Admin</p>
         <label>Username</label><input id="stuUser" placeholder="Ingiza Username" />
         <label>Password</label><input id="stuPass" type="password" placeholder="Ingiza Password" />
         <button class="btn btn-primary btn-block" onclick="studentLogin()">Ingia Kwenye Mitihani</button>
@@ -55,8 +68,8 @@
       <div id="studentExamsBox" class="hidden">
         <div class="user-strip">
           <div>
-            <div class="bold" style="color:#0B192C;font-size:15px;">Karibu, <span id="stuNameBadge">--</span></div>
-            <div class="small-note" id="stuCatBadge">Kada: --</div>
+            <div class="bold" style="color:#0B192C;font-size:15.5px;">Karibu, <span id="stuNameBadge">--</span></div>
+            <div class="small-note" id="stuCatBadge">Kada Yako: --</div>
           </div>
           <button class="btn btn-danger btn-sm" onclick="studentLogout()">🚪 Logout</button>
         </div>
@@ -64,20 +77,11 @@
         <div class="card">
           <div class="grid-2">
             <div>
-              <label style="margin-top:0;">Chagua Kada (Category)</label>
-              <select id="catFilter" onchange="renderExamsList()">
-                <option value="">Kada Zote</option>
-                <option>Healthcare &amp; Pharmaceutical</option>
-                <option>Clinical Medicine &amp; Nursing</option>
-                <option>Medical Laboratory</option>
-                <option>ICT &amp; Computer Science</option>
-                <option>Accounting, Finance &amp; Procurement</option>
-                <option>HR, Administration &amp; Ethics</option>
-                <option>Education &amp; General Aptitude</option>
-              </select>
+              <label style="margin-top:0;">Kada Yako Iliyosajiliwa</label>
+              <input id="stuLockedCategory" readonly style="background:#EFF6FF;font-weight:700;color:#1E40AF;" />
             </div>
             <div>
-              <label style="margin-top:0;">Unataka Kufanya Maswali Mangapi?</label>
+              <label style="margin-top:0;">Chagua Idadi ya Maswali Unayotaka Kufanya</label>
               <select id="qCountSelect">
                 <option value="5">Maswali 5</option>
                 <option value="10" selected>Maswali 10</option>
@@ -92,6 +96,29 @@
         </div>
 
         <div id="examsGrid" class="grid-3"></div>
+      </div>
+    </section>
+
+    <!-- UKURASA WA MAELEKEZO YA MTIHANI (DAKIKA 1:30 AU "NIMEELEWA") -->
+    <section id="page-instructions" class="hidden">
+      <div class="inst-box">
+        <div style="text-align:center;">
+          <img src="logo.png" style="max-height:70px;margin-bottom:6px;" alt="Logo" />
+          <h2 style="margin:0;color:#1E3A8A;">MAELEKEZO MUHIMU YA MTIHANI (CBT)</h2>
+        </div>
+        <div id="instMetaBox" class="card mt12" style="background:#F8FAFC;"></div>
+        <ul style="line-height:1.8;font-size:14px;color:#1E293B;padding-left:20px;">
+          <li>Mtihani huu unaendeshwa kwa mfumo wa kompyuta kama wa <b>Ajira Portal (PSRS)</b>.</li>
+          <li>Maswali yatakayokuja ni kulingana na idadi uliyochagua, na alama zako zitapimwa kwa idadi hiyohiyo.</li>
+          <li>Tumia jedwali la namba upande wa kulia kuruka kwenda swali lolote au kuweka alama (<b>Flag</b>) ili uhakiki baadaye.</li>
+          <li>Kwenye <b>Exam Mode</b>, muda ukiisha mtihani utajifunga na kutumwa moja kwa moja.</li>
+          <li><b>MUHIMU:</b> Nakili <b>Namba Yako ya Mtihani (Interview No)</b> — utaitumia kutazama matokeo yako kwenye ukurasa wa Matokeo!</li>
+        </ul>
+        <div id="instTimer" class="inst-timer">Mtihani utafunguka wenyewe baada ya: 01:30</div>
+        <div class="row between">
+          <button class="btn btn-secondary" onclick="cancelInstructions()">⬅️ Ghairi</button>
+          <button class="btn btn-success" style="flex:1;" onclick="confirmStartNow()">✅ Nimeelewa — Fungua Mtihani Sasa</button>
+        </div>
       </div>
     </section>
 
@@ -112,7 +139,7 @@
         <div class="card">
           <div class="row between mb10">
             <span id="exQCounter" class="badge b-blue">Swali 1 / 10</span>
-            <button id="btnFlagQ" class="btn btn-warning btn-sm" onclick="toggleFlagCurrent()">🚩 Weka Alama (Flag)</button>
+            <button id="btnFlagQ" class="btn btn-warning btn-sm" onclick="toggleFlagCurrent()">🚩 Weka Alama</button>
           </div>
           <div id="exQuestionText" class="q-box"></div>
           <div id="exOptionsBox"></div>
@@ -144,7 +171,7 @@
           <button class="btn btn-success" onclick="shareSingleResult()">📤 Share Matokeo</button>
         </span>
         <button class="btn btn-primary" onclick="goPage('home')">🏠 Rudi Kwenye Mitihani</button>
-        <button class="btn btn-secondary" onclick="goPage('board')">🏆 Orodha ya Matokeo</button>
+        <button class="btn btn-secondary" onclick="goPage('board')">🏆 Tafuta Matokeo</button>
       </div>
       <div class="card">
         <h3>Maelezo ya Maswali na Majibu Sahihi</h3>
@@ -152,7 +179,7 @@
       </div>
     </section>
 
-    <!-- NOTES ZA AFYA -->
+    <!-- NOTES ZA AFYA (BURE & ZA KULIPIA HALOTEL MONEY) -->
     <section id="page-notes" class="hidden">
       <div class="card">
         <h2 style="margin-bottom:8px;">Maktaba ya Notes za Afya (Downloads)</h2>
@@ -172,19 +199,13 @@
 
     <!-- MAJARIDA -->
     <section id="page-articles" class="hidden">
-      <div class="card">
-        <h2 style="margin-bottom:8px;">Majarida &amp; Elimu ya Afya</h2>
-        <input id="articlesSearch" placeholder="Tafuta makala au jarida..." oninput="renderArticles()" />
-      </div>
+      <div class="card"><h2 style="margin-bottom:8px;">Majarida &amp; Elimu ya Afya</h2><input id="articlesSearch" placeholder="Tafuta makala au jarida..." oninput="renderArticles()" /></div>
       <div id="articlesGrid" class="grid-2"></div>
     </section>
 
     <!-- TAARIFA ZA DAWA -->
     <section id="page-drugs" class="hidden">
-      <div class="card">
-        <h2 style="margin-bottom:8px;">Taarifa za Dawa (Drug Guide)</h2>
-        <input id="drugsSearch" placeholder="Tafuta jina la dawa au kundi..." oninput="renderDrugs()" />
-      </div>
+      <div class="card"><h2 style="margin-bottom:8px;">Taarifa za Dawa (Drug Guide)</h2><input id="drugsSearch" placeholder="Tafuta jina la dawa au kundi..." oninput="renderDrugs()" /></div>
       <div id="drugsGrid" class="grid-3"></div>
     </section>
 
@@ -201,19 +222,27 @@
       </div>
     </section>
 
-    <!-- MATOKEO BOARD -->
+    <!-- MATOKEO: MWANAFUNZI ANATAFUTA KWA NAMBA YAKE TU; ADMIN ANAONA YOTE -->
     <section id="page-board" class="hidden">
-      <div class="card">
-        <div id="boardPrintHeader" style="text-align:center;margin-bottom:12px;">
+      <div class="card no-print">
+        <h2>Angalia Matokeo Yako kwa Namba ya Mtihani</h2>
+        <p class="small-note">Ingiza Namba yako ya Mtihani (mf. <b>PSRS/26/MSUMA/4821</b>) kuona matokeo yako pekee.</p>
+        <div class="row">
+          <input id="boardInvSearch" style="flex:1;" placeholder="Andika Namba Yako ya Mtihani..." />
+          <button class="btn btn-primary" onclick="searchMyResult()">🔎 Angalia Matokeo Yangu</button>
+        </div>
+        <div id="myResultOutput" class="mt12"></div>
+      </div>
+
+      <div id="boardAdminSection" class="card hidden">
+        <div style="text-align:center;margin-bottom:12px;">
           <img src="logo.png" style="max-height:70px;display:block;margin:0 auto 6px;" alt="Logo" />
-          <h2 style="margin:0;">MSUMA CBT — RIPOTI YA MATOKEO YA WATAHINIWA</h2>
+          <h2 style="margin:0;">MSUMA CBT — RIPOTI YA MATOKEO YA WATAHINIWA WOTE</h2>
         </div>
         <div class="row between mb10 no-print">
           <div class="row">
-            <span id="boardAdminActions" class="row hidden">
-              <button class="btn btn-info btn-sm" onclick="printAllResultsReport()">🖨️ Print Matokeo Yote (Admin)</button>
-              <button class="btn btn-success btn-sm" onclick="shareAllResults()">📤 Share Matokeo Yote</button>
-            </span>
+            <button class="btn btn-info btn-sm" onclick="printAllResultsReport()">🖨️ Print Matokeo Yote (Admin)</button>
+            <button class="btn btn-success btn-sm" onclick="shareAllResults()">📤 Share Matokeo Yote</button>
           </div>
           <button class="btn btn-primary btn-sm" onclick="loadBoard()">↻ Refresh</button>
         </div>
@@ -239,25 +268,28 @@
 
       <div id="adminWorkCard" class="hidden">
         <div class="row between mb10">
-          <h2 style="margin:0;">Admin Panel — MSUMA CBT &amp; PORTAL</h2>
+          <div>
+            <h2 style="margin:0;">Admin Panel — MSUMA CBT &amp; PORTAL</h2>
+            <small id="admStatsSummary" class="muted"></small>
+          </div>
           <button class="btn btn-danger btn-sm" onclick="adminLogout()">🚪 Logout (Admin)</button>
         </div>
 
         <div class="pill-tabs">
           <button class="pill-tab active" onclick="showAdmTab('exams', this)">📝 Mitihani &amp; Maswali</button>
-          <button class="pill-tab" onclick="showAdmTab('users', this)">👥 Watumiaji (Students)</button>
+          <button class="pill-tab" onclick="showAdmTab('users', this)">👥 Watumiaji &amp; Online</button>
           <button class="pill-tab" onclick="showAdmTab('notes', this)">📚 Pakia Notes</button>
+          <button class="pill-tab" onclick="showAdmTab('payments', this)">💰 Malipo ya Notes</button>
           <button class="pill-tab" onclick="showAdmTab('content', this)">📰 Majarida &amp; 💊 Dawa</button>
           <button class="pill-tab" onclick="showAdmTab('ticker', this)">📢 Tangazo &amp; 📩 Maombi</button>
         </div>
 
-        <!-- TAB 1: EXAMS & QUESTIONS -->
         <div id="admTab-exams" class="grid-2">
           <div class="card">
             <h3>Unda Mtihani Mpya</h3>
             <label>Jina la Mtihani</label><input id="newExTitle" placeholder="Mfano: Pharmacy Diploma Mock 2" />
             <label>Kada</label>
-            <select id="newExCat"><option>Healthcare &amp; Pharmaceutical</option><option>Clinical Medicine &amp; Nursing</option><option>Medical Laboratory</option><option>ICT &amp; Computer Science</option><option>Accounting, Finance &amp; Procurement</option><option>HR, Administration &amp; Ethics</option><option>Education &amp; General Aptitude</option></select>
+            <select id="newExCat"><option>Pharmaceutical Technician</option><option>Healthcare &amp; Pharmaceutical</option><option>Clinical Medicine &amp; Nursing</option><option>Medical Laboratory</option><option>ICT &amp; Computer Science</option><option>Accounting, Finance &amp; Procurement</option><option>HR, Administration &amp; Ethics</option><option>Education &amp; General Aptitude</option></select>
             <div class="grid-2"><div><label>Muda (Dakika)</label><input id="newExDur" type="number" min="1" value="30" /></div><div><label>Pass Mark (%)</label><input id="newExPass" type="number" min="1" max="100" value="70" /></div></div>
             <label>Maelezo</label><input id="newExDesc" placeholder="Maelezo mafupi..." />
             <button class="btn btn-success btn-block" onclick="createExam()">+ Hifadhi Mtihani</button>
@@ -279,32 +311,41 @@
           </div>
         </div>
 
-        <!-- TAB 2: ADMIN-ONLY USER REGISTRATION -->
         <div id="admTab-users" class="grid-2 hidden">
           <div class="card">
             <h3>+ Sajili Mtumiaji Mpya (Admin Pekee)</h3>
             <label>Jina Kamili</label><input id="stFullName" placeholder="Mfano: NEEMA JOSEPH" />
             <label>Username</label><input id="stUsername" placeholder="Mfano: neema" />
-            <label>Kada / Kozi</label>
-            <select id="stCat"><option>Healthcare &amp; Pharmaceutical</option><option>Clinical Medicine &amp; Nursing</option><option>Medical Laboratory</option><option>ICT &amp; Computer Science</option><option>Accounting, Finance &amp; Procurement</option><option>HR, Administration &amp; Ethics</option><option>Education &amp; General Aptitude</option></select>
+            <label>Kada / Kozi (Mfumo utamfunga kwenye kada hii)</label>
+            <select id="stCat"><option>Pharmaceutical Technician</option><option>Healthcare &amp; Pharmaceutical</option><option>Clinical Medicine &amp; Nursing</option><option>Medical Laboratory</option><option>ICT &amp; Computer Science</option><option>Accounting, Finance &amp; Procurement</option><option>HR, Administration &amp; Ethics</option><option>Education &amp; General Aptitude</option></select>
             <label>Namba ya Simu</label><input id="stPhone" placeholder="0712345678" />
             <label>Password</label><input id="stPass" type="password" placeholder="Password ya mtumiaji" />
             <button class="btn btn-success btn-block" onclick="adminCreateStudent()">+ Sajili Mtumiaji</button>
+            <h3 class="mt12">Waliosajiliwa</h3><div id="admStudentsList"></div>
           </div>
           <div class="card">
-            <h3>Watumiaji Waliosajiliwa</h3>
-            <div id="admStudentsList"></div>
+            <div class="row between mb10"><h3 style="margin:0;">🟢 Waliopo Online Sasa</h3><button class="btn btn-primary btn-sm" onclick="refreshAdminData()">↻ Refresh</button></div>
+            <div id="admOnlineList"></div>
           </div>
         </div>
 
-        <!-- TAB 3: UPLOAD NOTES -->
         <div id="admTab-notes" class="card hidden">
-          <h3>Pakia Notes za Afya (PDF, Word, PPT, Picha)</h3>
+          <h3>Pakia Notes za Afya (Bure au za Kulipia)</h3>
           <div class="grid-2">
             <div><label>Kozi</label><select id="ntCourse"><option>Pharmacy Course</option><option>Clinical Medicine Course</option><option>Medical Lab Course</option><option>Nursing Course</option></select></div>
-            <div><label>Ngazi / Aina</label><select id="ntLevel"><option>Certificate / NTA 4</option><option>Diploma I / NTA 5</option><option>Diploma II / NTA 6</option><option>Past Papers / Ajira Portal</option><option>Guidelines &amp; STG</option></select></div>
+            <div><label>Ngazi / Aina</label><select id="ntLevel"><option>Certificate / NTA 4</option><option>Diploma I / NTA 5</option><option>Diploma II / NTA 6</option><option>Past Papers / Ajira Portal</option><option>Guidelines &amp; STG 2026</option></select></div>
           </div>
-          <label>Kichwa cha Notes</label><input id="ntTitle" placeholder="Mfano: Pharmacology Notes - STG 2026" />
+          <div class="grid-2">
+            <div>
+              <label>Aina ya Upakuaji</label>
+              <select id="ntIsPaid" onchange="document.getElementById('ntPriceWrap').classList.toggle('hidden', this.value==='false')">
+                <option value="false">Bure (Free Download)</option>
+                <option value="true">Ya Kulipia (Halotel Money 0635436679)</option>
+              </select>
+            </div>
+            <div id="ntPriceWrap" class="hidden"><label>Gharama (TZS)</label><input id="ntPrice" type="number" min="0" value="2000" /></div>
+          </div>
+          <label>Kichwa cha Notes</label><input id="ntTitle" placeholder="Mfano: STG 2026 & Pharmacology Notes" />
           <label>Maelezo</label><input id="ntDesc" placeholder="Maelezo mafupi..." />
           <label>Chagua Faili</label><input id="ntFile" type="file" />
           <label>AU Weka Link ya Nje (Hiari)</label><input id="ntExtUrl" placeholder="https://..." />
@@ -312,48 +353,46 @@
           <h3 class="mt12">Notes Zilizopakiwa</h3><div id="admNotesList"></div>
         </div>
 
-        <!-- TAB 4: MAJARIDA & DAWA -->
+        <div id="admTab-payments" class="card hidden">
+          <div class="row between mb10"><h3 style="margin:0;">💰 Maombi ya Malipo ya Notes (Halotel Money 0635436679)</h3><button class="btn btn-primary btn-sm" onclick="refreshAdminData()">↻ Refresh</button></div>
+          <div id="admPaymentsList"></div>
+        </div>
+
         <div id="admTab-content" class="grid-2 hidden">
           <div class="card">
             <h3>Ongeza Jarida / Makala</h3>
-            <label>Kichwa</label><input id="artTitle" />
-            <label>Kategoria</label><input id="artCat" value="Jarida la Afya" />
-            <label>Muhtasari</label><input id="artSum" />
-            <label>Maudhui Kamili</label><textarea id="artBody"></textarea>
+            <label>Kichwa</label><input id="artTitle" /><label>Kategoria</label><input id="artCat" value="Jarida la Afya" />
+            <label>Muhtasari</label><input id="artSum" /><label>Maudhui Kamili</label><textarea id="artBody"></textarea>
             <button class="btn btn-success btn-block" onclick="saveArticle()">Chapisha Jarida</button>
             <h3 class="mt12">Majarida Yaliyopo</h3><div id="admArticlesList"></div>
           </div>
           <div class="card">
             <h3>Ongeza Taarifa ya Dawa</h3>
-            <label>Jina la Dawa</label><input id="drName" />
-            <label>Brands</label><input id="drBrands" />
-            <label>Kundi (Class)</label><input id="drClass" />
-            <label>Matumizi</label><textarea id="drUses"></textarea>
-            <label>Kipimo</label><input id="drDose" />
-            <label>Madhara</label><input id="drSide" />
-            <label>Tahadhari</label><input id="drWarn" />
+            <label>Jina la Dawa</label><input id="drName" /><label>Brands</label><input id="drBrands" />
+            <label>Kundi (Class)</label><input id="drClass" /><label>Matumizi</label><textarea id="drUses"></textarea>
+            <label>Kipimo</label><input id="drDose" /><label>Madhara</label><input id="drSide" /><label>Tahadhari</label><input id="drWarn" />
             <button class="btn btn-primary btn-block" onclick="saveDrug()">Hifadhi Dawa</button>
             <h3 class="mt12">Dawa Zilizopo</h3><div id="admDrugsList"></div>
           </div>
         </div>
 
-        <!-- TAB 5: TICKER NOTICE & MAOMBI -->
         <div id="admTab-ticker" class="grid-2 hidden">
           <div class="card">
             <h3>Maandishi Yanayotembea (Chini ya Tarehe - Admin Pekee)</h3>
-            <label>Ujumbe wa Tangazo</label>
-            <textarea id="setTickerInput" placeholder="Mfano: Karibu MSUMA CBT! Jaza taarifa kwa umakini..."></textarea>
+            <label>Ujumbe wa Tangazo</label><textarea id="setTickerInput"></textarea>
             <button class="btn btn-success btn-block" onclick="saveTickerNotice()">Hifadhi Tangazo</button>
           </div>
-          <div class="card">
-            <h3>Maombi ya Notes Kutoka kwa Watumiaji</h3>
-            <div id="admRequestsList"></div>
-          </div>
+          <div class="card"><h3>Maombi ya Notes Kutoka kwa Watumiaji</h3><div id="admRequestsList"></div></div>
         </div>
       </div>
     </section>
 
   </main>
+
+  <footer>
+    Page hii imetengenezwa na <b>MKAMI SAMSON MSUMA</b> | Namba ya Simu: <b>0635436679</b><br/>
+    <small>&copy; 2026 MSUMA CBT &amp; HEALTH PORTAL</small>
+  </footer>
 
   <div id="modalBg" class="modal-bg hidden" onclick="if(event.target===this) closeModal()">
     <div class="modal-box">
