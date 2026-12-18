@@ -19,7 +19,6 @@ async function loadPortalData() {
   renderDrugs();
 }
 
-// NOTES ZA AFYA (BURE NA ZA KULIPIA)
 function renderNotes() {
   const q = document.getElementById('notesSearch').value.trim().toLowerCase();
   const cFilter = document.getElementById('notesCourseFilter').value;
@@ -62,9 +61,41 @@ async function handleNoteAction(id) {
 }
 
 async function triggerNoteDownload(n) {
-  await sb.rpc('increment_cbt_note_dl', { row_id: n.id });
-  n.downloads = (n.downloads || 0) + 1;
-  renderNotes();
+  showToast('Inapakua faili... Subiri kidogo');
+  try {
+    await sb.rpc('increment_cbt_note_dl', { row_id: n.id });
+    n.downloads = (n.downloads || 0) + 1;
+    renderNotes();
+  } catch (_) {}
+
+  if (n.storage_path) {
+    try {
+      const { data: blob, error } = await sb.storage.from('cbt-files').download(n.storage_path);
+      if (!error && blob) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const ext = (n.file_type && n.file_type !== 'FILE' && n.file_type !== 'LINK') ? '.' + n.file_type.toLowerCase() : '';
+        const cleanTitle = (n.title || 'msuma_notes').replace(/[^a-zA-Z0-9._-]/g, '_');
+        a.download = cleanTitle.toLowerCase().endsWith(ext) ? cleanTitle : cleanTitle + ext;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('✅ Upakuaji umeanza!');
+        return;
+      }
+    } catch (_) {}
+    const dlUrl = sb.storage.from('cbt-files').getPublicUrl(n.storage_path, { download: true }).data.publicUrl;
+    window.open(dlUrl, '_blank');
+    return;
+  }
+
+  if (n.file_url && n.file_url.includes('supabase.co/storage/v1/object/')) {
+    const sep = n.file_url.includes('?') ? '&' : '?';
+    window.open(n.file_url + sep + 'download=', '_blank');
+    return;
+  }
   window.open(n.file_url, '_blank');
 }
 
@@ -80,10 +111,10 @@ function openPayNoteModal(n) {
     </div>
     <label>Jina Lako</label><input id="payName" value="${esc(defName)}" placeholder="Jina Kamili" />
     <label>Namba Yako ya Simu Uliyotumia Kulipa</label><input id="payPhone" placeholder="Mfano: 0635..." />
-    <label>Namba ya Muamala (Transaction ID / Reference)</label><input id="payRef" placeholder="Mfano: PP261216.1234.A12345" />
+    <label>Namba ya Muamala (Transaction ID / Reference)</label><input id="payRef" placeholder="Mfano: PP261218.1234.A12345" />
     <button class="btn btn-success btn-block" onclick="submitNotePayment(${n.id})">✅ Tuma Uthibitisho wa Malipo</button>
     <hr style="margin:14px 0;border:none;border-top:1px solid #E2E8F0;" />
-    <div class="small-note bold">Tayari ulilipia na Admin ameruhusu? Weka Username au Namba yako ya Simu hapa chini upakue:</div>
+    <div class="small-note bold">Tayari ulilipia na Admin ameruhusu? Weka Username au Simu hapa chini upakue:</div>
     <div class="row mt8">
       <input id="unlockKeyInput" style="flex:1;" value="${esc(defKey)}" placeholder="Username au Simu uliyotuma..." />
       <button class="btn btn-primary" onclick="verifyAndDownloadNote(${n.id})">⬇️ Pakua</button>
@@ -119,7 +150,6 @@ async function verifyAndDownloadNote(noteId) {
   await triggerNoteDownload(n);
 }
 
-// MAJARIDA & DAWA & OMBA NOTES
 function renderArticles() {
   const q = document.getElementById('articlesSearch').value.trim().toLowerCase();
   const list = articlesData.filter(a => !q || a.title.toLowerCase().includes(q) || a.content.toLowerCase().includes(q));
@@ -167,7 +197,6 @@ async function submitNoteRequest() {
   showToast('Ombi lako limetumwa kwa Admin!');
 }
 
-// ADMIN AUTH & PANEL
 async function checkAdminSession() {
   const { data } = await sb.auth.getSession();
   isAdminLoggedIn = !!data.session;
