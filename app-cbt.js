@@ -188,8 +188,7 @@ function matchesStudentCategory(examCat, studentCat) {
   if (!studentCat) return true;
   if (examCat === studentCat) return true;
   const pharmaGroup = ['Pharmaceutical Technician', 'Healthcare & Pharmaceutical'];
-  if (pharmaGroup.includes(examCat) && pharmaGroup.includes(studentCat)) return true;
-  return false;
+  return pharmaGroup.includes(examCat) && pharmaGroup.includes(studentCat);
 }
 
 function renderExamsList() {
@@ -200,22 +199,17 @@ function renderExamsList() {
     grid.innerHTML = `<div class="card">Bado hakuna mtihani uliopakiwa kwa kada ya <b>${esc(stuCat)}</b>.</div>`;
     return;
   }
-  grid.innerHTML = list.map(e => {
-    const qCount = questionCounts[e.id] || 0;
-    return `
-      <div class="card">
-        <span class="badge b-blue">${esc(e.category)}</span>
-        <h3 style="margin:8px 0 6px;">${esc(e.title)}</h3>
-        <p class="muted" style="font-size:13px;margin:0 0 10px;">${esc(e.description || 'Mtihani wa maandalizi ya usaili.')}</p>
-        <div style="font-size:12.5px;margin-bottom:12px;">
-          <b>Benki ya Maswali:</b> ${qCount} | <b>Muda:</b> ${e.duration_minutes} Dakika | <b>Pass Mark:</b> ${e.pass_mark}%
-        </div>
-        <div class="row">
-          <button class="btn btn-primary" style="flex:1;" onclick="openInstructions(${e.id}, 'EXAM')">🖥️ Exam Mode</button>
-          <button class="btn btn-info" style="flex:1;" onclick="openInstructions(${e.id}, 'PRACTICE')">📖 Practice</button>
-        </div>
-      </div>`;
-  }).join('');
+  grid.innerHTML = list.map(e => `
+    <div class="card">
+      <span class="badge b-blue">${esc(e.category)}</span>
+      <h3 style="margin:8px 0 6px;">${esc(e.title)}</h3>
+      <p class="muted" style="font-size:13px;margin:0 0 10px;">${esc(e.description || 'Mtihani wa maandalizi ya usaili.')}</p>
+      <div style="font-size:12.5px;margin-bottom:12px;"><b>Benki ya Maswali:</b> ${questionCounts[e.id] || 0} | <b>Muda:</b> ${e.duration_minutes} Dakika | <b>Pass:</b> ${e.pass_mark}%</div>
+      <div class="row">
+        <button class="btn btn-primary" style="flex:1;" onclick="openInstructions(${e.id}, 'EXAM')">🖥️ Exam Mode</button>
+        <button class="btn btn-info" style="flex:1;" onclick="openInstructions(${e.id}, 'PRACTICE')">📖 Practice</button>
+      </div>
+    </div>`).join('');
 }
 
 function shuffleArray(arr) {
@@ -227,7 +221,6 @@ function shuffleArray(arr) {
   return a;
 }
 
-// UKURASA WA MAELEKEZO (DAKIKA 1:30 AU "NIMEELEWA")
 async function openInstructions(examId, mode) {
   if (!currentStudent) return showToast('Tafadhali ingia (Login) kwanza!');
   const ex = examsList.find(x => x.id === examId);
@@ -238,90 +231,52 @@ async function openInstructions(examId, mode) {
 
   const countChoice = document.getElementById('qCountSelect').value;
   const shuffled = shuffleArray(qs);
-  activeQuestions = countChoice === 'ALL'
-    ? shuffled
-    : shuffled.slice(0, Math.min(shuffled.length, parseInt(countChoice, 10) || 10));
-
-  activeExam = ex;
-  examMode = mode;
-  currentIdx = 0;
-  userAnswers = {};
-  flaggedSet = new Set();
+  activeQuestions = countChoice === 'ALL' ? shuffled : shuffled.slice(0, Math.min(shuffled.length, parseInt(countChoice, 10) || 10));
+  activeExam = ex; examMode = mode; currentIdx = 0; userAnswers = {}; flaggedSet = new Set();
 
   const randNo = String(Math.floor(1000 + Math.random() * 9000));
-  candidateInfo = {
-    name: currentStudent.full_name.toUpperCase(),
-    interviewNo: `PSRS/26/MSUMA/${randNo}`
-  };
+  candidateInfo = { name: currentStudent.full_name.toUpperCase(), interviewNo: `PSRS/26/MSUMA/${randNo}` };
 
   document.getElementById('instMetaBox').innerHTML = `
     <div><b>Mtahiniwa:</b> ${esc(candidateInfo.name)} | <b>Kada:</b> ${esc(currentStudent.category)}</div>
     <div><b>Namba ya Mtihani (Interview No):</b> <span style="color:#1D4ED8;font-weight:800;">${esc(candidateInfo.interviewNo)}</span></div>
     <div><b>Mtihani:</b> ${esc(ex.title)} (${mode === 'EXAM' ? 'EXAM MODE' : 'PRACTICE'})</div>
-    <div><b>Idadi ya Maswali Uliyochagua:</b> ${activeQuestions.length} | <b>Muda:</b> ${ex.duration_minutes} Dakika | <b>Pass Mark:</b> ${ex.pass_mark}%</div>
+    <div><b>Maswali:</b> ${activeQuestions.length} | <b>Muda:</b> ${ex.duration_minutes} Dakika | <b>Pass Mark:</b> ${ex.pass_mark}%</div>
   `;
 
   await goPage('instructions');
-  instSecLeft = 90;
-  updateInstTimer();
+  instSecLeft = 90; updateInstTimer();
   instInterval = setInterval(() => {
-    instSecLeft--;
-    updateInstTimer();
-    if (instSecLeft <= 0) {
-      clearInterval(instInterval); instInterval = null;
-      beginExamNow();
-    }
+    instSecLeft--; updateInstTimer();
+    if (instSecLeft <= 0) { clearInterval(instInterval); instInterval = null; beginExamNow(); }
   }, 1000);
 }
 
 function updateInstTimer() {
   const m = Math.floor(instSecLeft / 60), s = instSecLeft % 60;
-  document.getElementById('instTimer').textContent =
-    `Mtihani utafunguka wenyewe baada ya: ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  document.getElementById('instTimer').textContent = `Mtihani utafunguka wenyewe baada ya: ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
-
-function cancelInstructions() {
-  if (instInterval) { clearInterval(instInterval); instInterval = null; }
-  goPage('home');
-}
-
-function confirmStartNow() {
-  if (instInterval) { clearInterval(instInterval); instInterval = null; }
-  beginExamNow();
-}
+function cancelInstructions() { if (instInterval) { clearInterval(instInterval); instInterval = null; } goPage('home'); }
+function confirmStartNow() { if (instInterval) { clearInterval(instInterval); instInterval = null; } beginExamNow(); }
 
 async function beginExamNow() {
   document.getElementById('exHeaderTitle').textContent = `${activeExam.title} (${examMode === 'EXAM' ? 'EXAM MODE' : 'PRACTICE'})`;
   document.getElementById('exHeaderCand').textContent = `Mtahiniwa: ${candidateInfo.name} | Namba: ${candidateInfo.interviewNo} | Maswali: ${activeQuestions.length}`;
-
   await goPage('exam');
-  renderQuestion();
-  renderPalette();
-
+  renderQuestion(); renderPalette();
   const timerEl = document.getElementById('exTimer');
   timerEl.classList.remove('danger');
   if (examMode === 'EXAM') {
-    totalDurationSec = (activeExam.duration_minutes || 30) * 60;
-    secondsLeft = totalDurationSec;
-    updateTimerDisplay();
+    totalDurationSec = (activeExam.duration_minutes || 30) * 60; secondsLeft = totalDurationSec; updateTimerDisplay();
     timerInterval = setInterval(() => {
-      secondsLeft--;
-      updateTimerDisplay();
-      if (secondsLeft <= 0) {
-        clearInterval(timerInterval); timerInterval = null;
-        showToast('Muda umeisha! Mtihani unatumwa...');
-        finishAndGrade();
-      }
+      secondsLeft--; updateTimerDisplay();
+      if (secondsLeft <= 0) { clearInterval(timerInterval); timerInterval = null; showToast('Muda umeisha! Mtihani unatumwa...'); finishAndGrade(); }
     }, 1000);
-  } else {
-    totalDurationSec = 0;
-    timerEl.textContent = 'Practice Mode';
-  }
+  } else { totalDurationSec = 0; timerEl.textContent = 'Practice Mode'; }
 }
 
 function updateTimerDisplay() {
-  const m = Math.floor(secondsLeft / 60), s = secondsLeft % 60;
-  const el = document.getElementById('exTimer');
+  const m = Math.floor(secondsLeft / 60), s = secondsLeft % 60, el = document.getElementById('exTimer');
   el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   el.classList.toggle('danger', secondsLeft <= 120);
 }
@@ -331,16 +286,13 @@ function renderQuestion() {
   document.getElementById('exQCounter').textContent = `Swali ${currentIdx + 1} / ${activeQuestions.length}`;
   document.getElementById('exQuestionText').textContent = `${currentIdx + 1}. ${q.question_text}`;
   document.getElementById('btnFlagQ').textContent = flaggedSet.has(q.id) ? '🚩 Ondoa Alama' : '🚩 Weka Alama';
-
   const chosen = userAnswers[q.id];
   const opts = [{ k: 'A', v: q.option_a }, { k: 'B', v: q.option_b }, { k: 'C', v: q.option_c }, { k: 'D', v: q.option_d }];
 
   document.getElementById('exOptionsBox').innerHTML = opts.map(o => {
     let cls = 'opt-item';
-    if (examMode === 'PRACTICE' && chosen) {
-      if (o.k === q.correct_option) cls += ' correct';
-      else if (o.k === chosen) cls += ' wrong';
-    } else if (chosen === o.k) cls += ' selected';
+    if (examMode === 'PRACTICE' && chosen) { if (o.k === q.correct_option) cls += ' correct'; else if (o.k === chosen) cls += ' wrong'; }
+    else if (chosen === o.k) cls += ' selected';
     return `<div class="${cls}" onclick="pickOption('${o.k}')"><span class="opt-key">${o.k}.</span><span>${esc(o.v)}</span></div>`;
   }).join('');
 
@@ -358,10 +310,7 @@ function toggleFlagCurrent() {
   if (flaggedSet.has(q.id)) flaggedSet.delete(q.id); else flaggedSet.add(q.id);
   renderQuestion(); renderPalette();
 }
-function stepQuestion(delta) {
-  const next = currentIdx + delta;
-  if (next >= 0 && next < activeQuestions.length) { currentIdx = next; renderQuestion(); renderPalette(); }
-}
+function stepQuestion(delta) { const next = currentIdx + delta; if (next >= 0 && next < activeQuestions.length) { currentIdx = next; renderQuestion(); renderPalette(); } }
 function jumpQuestion(idx) { currentIdx = idx; renderQuestion(); renderPalette(); }
 
 function renderPalette() {
@@ -376,10 +325,29 @@ function renderPalette() {
 
 function confirmSubmitExam() {
   const unanswered = activeQuestions.filter(q => !userAnswers[q.id]).length;
-  const msg = unanswered > 0
-    ? `Bado kuna maswali ${unanswered} ambayo hujajibu. Una uhakika unataka ku-submit?`
-    : 'Una uhakika unataka kumaliza na ku-submit mtihani wako?';
+  const msg = unanswered > 0 ? `Bado kuna maswali ${unanswered} ambayo hujajibu. Unataka ku-submit?` : 'Una uhakika unataka kumaliza na ku-submit mtihani wako?';
   if (confirm(msg)) finishAndGrade();
+}
+
+function renderReviewItemsHtml(reviewArr, filterMode = 'ALL') {
+  const list = (reviewArr || []).map((item, idx) => ({ ...item, num: idx + 1 })).filter(it => {
+    if (filterMode === 'RIGHT') return it.chosen === it.correct;
+    if (filterMode === 'WRONG') return it.chosen !== it.correct;
+    return true;
+  });
+  if (!list.length) return '<p class="muted">Hakuna maswali kwenye kundi hili.</p>';
+  return list.map(it => {
+    const isOk = it.chosen === it.correct, opts = it.opts || {};
+    return `
+      <div class="card" style="border-left:5px solid ${isOk ? '#16A34A' : '#DC2626'};">
+        <div class="bold">${it.num}. ${esc(it.q)} <span class="badge ${isOk ? 'b-green' : 'b-red'}">${isOk ? 'ULIPATA ✅' : 'ULIKOSA ❌'}</span></div>
+        <div style="margin-top:6px;font-size:13px;">
+          Jibu Lako: <b style="color:${isOk ? '#16A34A' : '#DC2626'};">${esc(it.chosen)} ${opts[it.chosen] ? '- ' + esc(opts[it.chosen]) : ''}</b><br/>
+          Jibu Sahihi (Correction): <b style="color:#16A34A;">${esc(it.correct)} - ${esc(opts[it.correct] || '')}</b>
+        </div>
+        ${it.explanation ? `<div class="muted" style="margin-top:5px;font-size:12.5px;"><b>Maelezo:</b> ${esc(it.explanation)}</div>` : ''}
+      </div>`;
+  }).join('');
 }
 
 async function finishAndGrade() {
@@ -387,43 +355,29 @@ async function finishAndGrade() {
   const timeTaken = examMode === 'EXAM' ? Math.max(1, totalDurationSec - secondsLeft) : 0;
 
   let correct = 0;
-  activeQuestions.forEach(q => { if (userAnswers[q.id] === q.correct_option) correct++; });
+  const reviewArr = activeQuestions.map(q => {
+    const chosen = userAnswers[q.id] || 'Hukujibu';
+    if (chosen === q.correct_option) correct++;
+    return { q: q.question_text, chosen, correct: q.correct_option, opts: { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d }, explanation: q.explanation || '' };
+  });
+
   const total = activeQuestions.length;
   const pct = total > 0 ? Math.round((correct / total) * 10000) / 100 : 0;
   const passed = pct >= (activeExam.pass_mark || 70);
   const remarks = passed ? 'SELECTED' : 'NOT SELECTED';
 
-  lastResultObj = {
-    candidate_name: candidateInfo.name, interview_no: candidateInfo.interviewNo,
-    exam_title: activeExam.title, score_percent: pct, correct_count: correct,
-    total_questions: total, remarks
-  };
+  lastResultObj = { candidate_name: candidateInfo.name, interview_no: candidateInfo.interviewNo, exam_title: activeExam.title, score_percent: pct, correct_count: correct, total_questions: total, remarks, review_data: reviewArr };
 
   if (examMode === 'EXAM') {
     await sb.from('cbt_results').insert([{
-      exam_id: activeExam.id, exam_title: activeExam.title,
-      candidate_name: candidateInfo.name, interview_no: candidateInfo.interviewNo,
-      score_percent: pct, correct_count: correct, total_questions: total,
-      remarks, time_taken_sec: timeTaken
+      exam_id: activeExam.id, exam_title: activeExam.title, candidate_name: candidateInfo.name,
+      interview_no: candidateInfo.interviewNo, score_percent: pct, correct_count: correct,
+      total_questions: total, remarks, time_taken_sec: timeTaken, review_data: reviewArr
     }]);
   }
 
   renderResultCardHtml(lastResultObj, passed);
-
-  document.getElementById('resultReviewList').innerHTML = activeQuestions.map((q, i) => {
-    const ch = userAnswers[q.id] || 'Hukujibu', isOk = ch === q.correct_option;
-    const mapOpt = { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d };
-    return `
-      <div class="card" style="border-left:5px solid ${isOk ? '#16A34A' : '#DC2626'};">
-        <div class="bold">${i + 1}. ${esc(q.question_text)}</div>
-        <div style="margin-top:6px;font-size:13px;">
-          Jibu Lako: <b style="color:${isOk ? '#16A34A' : '#DC2626'};">${esc(ch)} ${mapOpt[ch] ? '- ' + esc(mapOpt[ch]) : ''}</b><br/>
-          Jibu Sahihi: <b style="color:#16A34A;">${q.correct_option} - ${esc(mapOpt[q.correct_option])}</b>
-        </div>
-        ${q.explanation ? `<div class="muted" style="margin-top:5px;font-size:12.5px;"><b>Maelezo:</b> ${esc(q.explanation)}</div>` : ''}
-      </div>`;
-  }).join('');
-
+  document.getElementById('resultReviewList').innerHTML = renderReviewItemsHtml(reviewArr, 'ALL');
   goPage('result');
 }
 
@@ -439,19 +393,19 @@ function renderResultCardHtml(r, passed) {
   `;
 }
 
-// MATOKEO SEARCH BY INTERVIEW NO (MWANAFUNZI HAONI YA WENZAKE)
 async function searchMyResult() {
-  const q = document.getElementById('boardInvSearch').value.trim();
-  const out = document.getElementById('myResultOutput');
+  const q = document.getElementById('boardInvSearch').value.trim(), out = document.getElementById('myResultOutput');
   if (!q) return showToast('Andika Namba Yako ya Mtihani kwanza!');
   const { data, error } = await sb.rpc('get_result_by_interview_no', { p_no: q });
   if (error) return showToast('Hitilafu: ' + error.message);
   if (!data || !data.length) {
-    out.innerHTML = '<div class="card" style="color:#DC2626;">Hakuna matokeo yaliyopatikana kwa Namba hiyo. Hakikisha umeandika kwa usahihi (mf. PSRS/26/MSUMA/4821).</div>';
+    out.innerHTML = '<div class="card" style="color:#DC2626;">Hakuna matokeo kwa Namba hiyo. Hakikisha umeandika kwa usahihi (mf. PSRS/26/MSUMA/4821).</div>';
     return;
   }
-  out.innerHTML = data.map(r => {
-    const ok = r.remarks === 'SELECTED';
+  window._searchedResults = data;
+  out.innerHTML = data.map((r, idx) => {
+    const ok = r.remarks === 'SELECTED', rev = Array.isArray(r.review_data) ? r.review_data : [];
+    const wrongCnt = rev.filter(x => x.chosen !== x.correct).length;
     return `
       <div class="result-banner ${ok ? 'result-pass' : 'result-fail'}" style="margin-top:10px;">
         <img src="logo.png" style="max-height:58px;display:block;margin:0 auto 6px;" alt="Logo" />
@@ -459,8 +413,22 @@ async function searchMyResult() {
         <div>${esc(r.exam_title)}</div>
         <div style="font-size:28px;font-weight:800;margin:8px 0;color:${ok ? '#16A34A' : '#DC2626'};">${Number(r.score_percent).toFixed(2)}% (${r.correct_count}/${r.total_questions})</div>
         <span class="badge ${ok ? 'b-green' : 'b-red'}" style="font-size:13px;">${esc(r.remarks)}</span>
-      </div>`;
+      </div>
+      <div class="pill-tabs">
+        <button class="pill-tab active" onclick="filterSearchedRev(${idx},'ALL',this)">📋 Yote (${rev.length})</button>
+        <button class="pill-tab" onclick="filterSearchedRev(${idx},'RIGHT',this)">✅ Niliyopata (${r.correct_count})</button>
+        <button class="pill-tab" onclick="filterSearchedRev(${idx},'WRONG',this)">❌ Niliyokosa &amp; Masahihisho (${wrongCnt})</button>
+      </div>
+      <div id="myResultRev_${idx}">${renderReviewItemsHtml(rev, 'ALL')}</div>
+    `;
   }).join('');
+}
+
+function filterSearchedRev(idx, mode, btn) {
+  btn.parentElement.querySelectorAll('.pill-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const r = (window._searchedResults || [])[idx];
+  if (r) document.getElementById(`myResultRev_${idx}`).innerHTML = renderReviewItemsHtml(r.review_data || [], mode);
 }
 
 async function loadBoard() {
@@ -469,16 +437,11 @@ async function loadBoard() {
   boardRowsCache = data || [];
   document.getElementById('boardTableBody').innerHTML = boardRowsCache.map((r, i) => `
     <tr>
-      <td>${i + 1}</td>
-      <td><b>${esc(r.interview_no)}</b></td>
-      <td>${esc(r.candidate_name)}</td>
-      <td>${esc(r.exam_title)}</td>
+      <td>${i + 1}</td><td><b>${esc(r.interview_no)}</b></td><td>${esc(r.candidate_name)}</td><td>${esc(r.exam_title)}</td>
       <td><b>${Number(r.score_percent).toFixed(1)}%</b> (${r.correct_count}/${r.total_questions})</td>
       <td><span class="badge ${r.remarks === 'SELECTED' ? 'b-green' : 'b-red'}">${esc(r.remarks)}</span></td>
       <td>${esc(String(r.created_at || '').slice(0, 10))}</td>
-      <td class="no-print">
-        <div class="row"><button class="btn btn-info btn-sm" onclick="printCandidateRow(${i})">Print</button><button class="btn btn-success btn-sm" onclick="shareCandidateRow(${i})">Share</button></div>
-      </td>
+      <td class="no-print"><div class="row"><button class="btn btn-info btn-sm" onclick="printCandidateRow(${i})">Print</button><button class="btn btn-success btn-sm" onclick="shareCandidateRow(${i})">Share</button></div></td>
     </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;">Hakuna matokeo bado.</td></tr>';
 }
 
@@ -487,7 +450,7 @@ function printCandidateRow(idx) {
   const r = boardRowsCache[idx]; if (!r) return;
   lastResultObj = r;
   renderResultCardHtml(r, r.remarks === 'SELECTED');
-  document.getElementById('resultReviewList').innerHTML = '<p class="muted">Slip ya Matokeo ya Mtahiniwa.</p>';
+  document.getElementById('resultReviewList').innerHTML = renderReviewItemsHtml(r.review_data || [], 'ALL');
   goPage('result').then(() => setTimeout(() => window.print(), 250));
 }
 
@@ -495,13 +458,11 @@ function shareText(title, text) {
   if (navigator.share) navigator.share({ title, text }).catch(() => {});
   else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
 }
-
 function shareSingleResult() {
   if (!isAdminLoggedIn || !lastResultObj) return;
   const r = lastResultObj;
   shareText('Matokeo ya Msuma CBT', `MSUMA CBT MATOKEO\nMtahiniwa: ${r.candidate_name}\nNamba: ${r.interview_no}\nMtihani: ${r.exam_title}\nAlama: ${Number(r.score_percent).toFixed(2)}% (${r.correct_count}/${r.total_questions})\nRemarks: ${r.remarks}`);
 }
-
 function shareCandidateRow(idx) { if (!isAdminLoggedIn) return; lastResultObj = boardRowsCache[idx]; shareSingleResult(); }
 function printAllResultsReport() { if (!isAdminLoggedIn) return showToast('Admin pekee!'); window.print(); }
 function shareAllResults() {
